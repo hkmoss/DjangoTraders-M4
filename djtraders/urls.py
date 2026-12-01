@@ -249,7 +249,21 @@ supplier_orders_url = path(
 supplier_products_url = path(
     "suppliers/<int:supplier_id>/products/", suppliers.supplier_products, name="supplier_products"
 )
+
+supplier_ask_url = path(
+    "suppliers/<int:supplier_id>/ask/", agent.supplier_ask, name="supplier_ask",
+)
+
+supplier_ask_answer_url = path(
+    "suppliers/<int:supplier_id>/ask/answer/", agent.supplier_ask_answer, name="supplier_ask_answer",
+)
+
+
 # endregion
+
+
+
+
 
 # Django's resolver looks for exactly this name; each entry is one of the variables above.
 urlpatterns = [
@@ -330,5 +344,7 @@ urlpatterns = [
     supplier_info_url,
     supplier_orders_url,
     supplier_products_url,
+    supplier_ask_url,
+    supplier_ask_answer_url,
     # endregion
 ]

@@ -19,8 +19,8 @@ from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, render
 
 from ..agent import HISTORY_LENGTH, MAX_QUESTION_LENGTH, answer_button, answer_question, tools, write_about
-from ..models import Customer, Product
-from .access import customer_access_denied
+from ..models import Customer, Product, Supplier
+from .access import customer_access_denied, supplier_access_denied
 
 
 def history_key(customer_id, request):
@@ -29,8 +29,12 @@ def history_key(customer_id, request):
 
 
 def asking_role(request):
-    """"employee" when an employee is logged in, otherwise "customer": the role whose tools the assistant may use."""
-    return "employee" if request.session.get("current_user") else "customer"
+    if request.session.get("current_user"):
+        return "employee"
+    if request.session.get("supplier_id"):
+        return "supplier"
+    return "customer"
+
 
 def customer_call_brief(request, customer_id):
     if customer_access_denied(request, customer_id):
@@ -218,4 +222,62 @@ def customer_ask_confirm(request, customer_id):
 
     context = {"customer": customer, "product": product, "quantity": quantity}
     return render(request, "djtraders/customers/_customer_assistant_confirmed.html", context)
+# endregion
+
+# region Ask tab (on the Supplier Detail page)
+def supplier_ask(request, supplier_id):
+    if supplier_access_denied(request, supplier_id):
+        return HttpResponse(status=403)
+
+    supplier = get_object_or_404(Supplier, pk=supplier_id)
+
+    context = {
+        "supplier": supplier,
+        "history_length": HISTORY_LENGTH,
+        "menu": tools.enabled_tools(asking_role(request)),
+        "tool_groups": tools.tool_groups(
+            tools.enabled_tools(asking_role(request))
+        ),
+        "role": asking_role(request),
+        "max_length": MAX_QUESTION_LENGTH,
+    }
+
+    return render(
+        request,
+        "djtraders/suppliers/_supplier_assistant_tab.html",
+        context,
+    )
+
+def supplier_ask_answer(request, supplier_id):
+    if supplier_access_denied(request, supplier_id):
+        return HttpResponse(status=403)
+    if request.method != "POST":
+        return HttpResponse(status=405)
+    supplier = get_object_or_404(Supplier, pk=supplier_id)
+    if request.POST.get("tool"):
+        tool_name = request.POST["tool"]
+        raw = {key[4:]: value.strip() for key, value in request.POST.items() if key.startswith("arg_")}
+        outcome = answer_button(supplier, tool_name, asking_role(request), raw)
+        example = request.POST.get("example", "").strip()[:MAX_QUESTION_LENGTH]
+        label = f'Run {tool_name}: "{example}"' if example and not raw else f"({'form' if raw else 'button'}) {tool_name}"
+        outcome.update({
+            "supplier": supplier,
+            "question": label,
+            "role": asking_role(request),
+        })
+        return render(request, "djtraders/suppliers/_supplier_assistant_answer.html", outcome)
+    question = request.POST.get("question", "").strip()
+    if not question:
+        return HttpResponse("Type a question first.", status=400)
+    if len(question) > MAX_QUESTION_LENGTH:
+        return HttpResponse(f"Keep the question under {MAX_QUESTION_LENGTH} characters.", status=400)
+    history = []
+    outcome = answer_question(supplier, question, asking_role(request), history)
+    outcome.update({
+        "supplier": supplier,
+        "question": question,
+        "role": asking_role(request),
+    })
+    return render(request, "djtraders/suppliers/_supplier_assistant_answer.html", outcome)
+       
 # endregion

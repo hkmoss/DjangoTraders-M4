@@ -1,0 +1,43 @@
+{# Ask the Assistant card: the supplier question box. #}
+<div class="dt-card">
+    <h5 class="dt-card-title">Ask the Assistant</h5>
+
+    <form id="ask-form"
+          method="post"
+          action="{% url 'djtraders:supplier_ask_answer' supplier.supplier_id %}">
+        {% csrf_token %}
+
+        <label for="ask-question" class="form-label">
+            Ask about your products, customers, revenue, discounts, or try an example from the list.
+        </label>
+
+        <div class="d-flex gap-2">
+            <input type="text"
+                   id="ask-question"
+                   name="question"
+                   class="form-control"
+                   maxlength="{{ max_length }}"
+                   required
+                   autocomplete="off"
+                   placeholder="Type a question, or pick a tool from the list">
+
+            <button type="submit"
+                    class="btn dt-btn-primary-customer dt-hover-shadow"
+                    title="Ask the assistant">
+                <i class="fa-solid fa-paper-plane me-1"></i>
+                Ask
+            </button>
+        </div>
+    </form>
+
+    <div id="ask-error" class="text-danger small mt-2" role="alert"></div>
+
+    <div class="dt-subtle mt-2">
+        The assistant keeps track of recent questions so you can ask follow-up questions.
+    </div>
+
+    <div class="dt-subtle mt-2">
+        The assistant uses the tools your question needs, or the one you click, and shows every stage of the process.
+        It can only see information about your own products.
+    </div>
+</div>

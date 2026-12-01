@@ -54,6 +54,7 @@ TOOLS_ON = {
     "my_segment": True,
     "unusual_orders": True,
     "add_to_cart": True,
+    "customer_sales_for_my_products": True,
 }
 
 # The most of one product the assistant may put in the cart in one confirmed request.
@@ -502,7 +503,6 @@ def _similarity_details(company_name):
         ("Their similarity", f"{nearest[-1]:.2f} to {nearest[0]:.2f}, on a scale from 0 to 1, where 1 means identical purchasing patterns and 0 means no similarity. Higher values indicate customers whose purchasing histories are more alike."),
     ]
 
-
 def customers_like_this_one(customer, arguments):
     """
     TODO (Assignment 4, ML): the products bought by the customers whose orders are most like
@@ -643,6 +643,40 @@ def prepare_me_for_a_call(customer, arguments):
     return prepare_call_brief(customer, arguments)
 # endregion
 
+# region Supplier tools 
+def customer_sales_for_my_products(supplier, arguments):
+    frame = supplier._order_lines_frame()
+    if frame.empty:
+        return ToolResult("No customers have purchased this supplier's products yet.")
+    customers = (
+        frame.groupby("customer_name", as_index=False)
+        .agg(
+            orders=("order_id", "nunique"),
+            revenue=("revenue", "sum"),
+            avg_discount=("discount", "mean"),
+        )
+        .sort_values("revenue", ascending=False)
+    )
+    return ToolResult(
+        "Customers purchasing this supplier's products, ordered by revenue.",
+        columns=[
+            ("Customer", "text"),
+            ("Orders", "number"),
+            ("Revenue", "money"),
+            ("Avg Discount %", "number"),
+        ],
+        rows=[
+            [
+                row["customer_name"],
+                int(row["orders"]),
+                row["revenue"],
+                round(row["avg_discount"] * 100, 2),
+            ]
+            for _, row in customers.iterrows()
+        ],
+    )
+
+# endregion
 
 # region The registry
 # One Tool(...) per entry: name, description, kind, arguments, keywords, an example question, the
@@ -709,6 +743,12 @@ TOOL_LIST = [
          ["prepare me for a call", "call brief", "before i call", "brief me", "prepare for a call", "phone this customer", "get ready for a call"],
          "Prepare me for a call with this customer.", prepare_me_for_a_call,
          label="Prepare me for a call", method="The agent (AI): a language model calls tools and writes; the code checks its text.", where="agent/call_brief.py (yours to write) and planner.py, answer_with_tools(). Search [CONCEPT] tool calling and [CONCEPT] grounded generation", icon="fa-phone", roles=("employee",)),
+    Tool("customer_sales_for_my_products", "Customers who purchase your products, with orders, revenue and average discount.", "read", [],
+        ["customer sales", "my customers", "who buys my products", "revenue by customer", "average discount"],
+        "Show customer sales for my products.",
+        customer_sales_for_my_products, label="Customer sales", method="A grouped summary by customer. No model.",
+        where="agent/tools.py, customer_sales_for_my_products()", icon="fa-users", roles=("supplier",)),
+
 ]
 
 

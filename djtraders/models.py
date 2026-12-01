@@ -813,6 +813,15 @@ class Supplier(models.Model):
             product__supplier=self, order__order_date__isnull=False
         )
 
+    def _order_lines_frame(self):
+
+        """Every line on placed orders for this supplier's products, as a DataFrame (see lines_frame in charts.py)."""
+
+        return lines_frame(OrderDetail.objects.filter(
+            product__supplier=self,
+            order__order_date__isnull=False
+        ))
+    
     @staticmethod
     def _line_revenue():
         """The database-side version of OrderDetail.line_total, for Sum(): unit_price * quantity * (1 - discount)."""
