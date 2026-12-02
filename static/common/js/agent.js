@@ -50,7 +50,7 @@ function ActivateAskBox($pane) {
         $working.append(
             $("<div>")
                 .addClass("dt-ask-working-message")
-                .text("Preparing the brief...")
+                .text("Preparing your answer...")
         );
 
         $pane.find("#ask-answer")
