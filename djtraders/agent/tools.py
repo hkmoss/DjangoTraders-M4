@@ -55,6 +55,7 @@ TOOLS_ON = {
     "unusual_orders": True,
     "add_to_cart": True,
     "customer_sales_for_my_products": True,
+    "product_revenue_for_my_products": True,
 }
 
 # The most of one product the assistant may put in the cart in one confirmed request.
@@ -676,6 +677,41 @@ def customer_sales_for_my_products(supplier, arguments):
         ],
     )
 
+def product_revenue_for_my_products(supplier, arguments):
+    frame = supplier._order_lines_frame()
+
+    if frame.empty:
+        return ToolResult("No sales have been recorded for this supplier's products yet.")
+
+    products = (
+        frame.groupby("product_name", as_index=False)
+        .agg(
+            orders=("order_id", "nunique"),
+            units=("quantity", "sum"),
+            revenue=("revenue", "sum"),
+        )
+        .sort_values("revenue", ascending=False)
+    )
+
+    return ToolResult(
+        "Products supplied by this supplier, ordered by revenue.",
+        columns=[
+            ("Product", "text"),
+            ("Orders", "number"),
+            ("Units", "number"),
+            ("Revenue", "money"),
+        ],
+        rows=[
+            [
+                row["product_name"],
+                int(row["orders"]),
+                int(row["units"]),
+                float(row["revenue"]),
+            ]
+            for _, row in products.iterrows()
+        ],
+    )
+
 # endregion
 
 # region The registry
@@ -748,9 +784,12 @@ TOOL_LIST = [
         "Show customer sales for my products.",
         customer_sales_for_my_products, label="Customer sales", method="A grouped summary by customer. No model.",
         where="agent/tools.py, customer_sales_for_my_products()", icon="fa-users", roles=("supplier",)),
-
+    Tool("product_revenue_for_my_products","Revenue performance for your products, with orders, units sold and revenue.", "read", [],
+        ["product revenue", "my products", "best selling products", "product sales", "revenue by product", "which products sell best"],
+        "Show revenue for my products.",
+        product_revenue_for_my_products, label="Product revenue", method="A grouped summary by product. No model.",
+        where="agent/tools.py, product_revenue_for_my_products()", icon="fa-box", roles=("supplier",)),
 ]
-
 
 def enabled_tools(role):
     """The registered tools that are switched on in TOOLS_ON and open to this role ("customer" or "employee"), in registry order."""
